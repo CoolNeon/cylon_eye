@@ -73,6 +73,22 @@ uint8_t get_gamma(int argument) {
 
 /** Milliseconds to wait between each head-position step. Computed in setup(). */
 int stepdelay;
+int calc_stepdelay() {
+  unsigned long start = millis();
+  for (int head_position = 0; head_position < NUM_LEDS; head_position++) {
+    // Set to black, using the gamma lookups
+    leds[head_position].setRGB(get_gamma(0), get_gamma(0), get_gamma(0));
+    FastLED.show();
+  }
+  unsigned long duration = millis() - start;
+  if (duration>SWEEP_TIME) {
+    return 0;
+  }
+  else {
+    return (SWEEP_TIME - duration) / NUM_LEDS;
+  }
+  
+}
 
 /**
  * Per-step brightness decrement for each colour channel across the tail.
@@ -89,25 +105,14 @@ int tail_step_blue  = (BLUE_VALUE  / (TAIL_LENGTH + 1));
  * and blank all pixels.
  */
 void setup() {
-  // Reserve 2 ms per LED for the measured time required for a sweep step for 
-  // each pixel, then divide the remaining time evenly across all positions. 
-  // Clamp to 0 if SWEEP_TIME is too short to accommodate the overhead.
-  if (SWEEP_TIME - (NUM_LEDS * 2) < 0) {
-    stepdelay = 0;
-  }
-  else {
-    stepdelay = (SWEEP_TIME - (NUM_LEDS * 2)) / NUM_LEDS;
-  }
+
+  // Calculate the step delay, and set the strand to black at the same time.
+  stepdelay = calc_stepdelay();
 
   // Initialize the LED strip object.
   FastLED.addLeds<NEOPIXEL, DATA_PIN>(leds, NUM_LEDS);  // GRB ordering is assumed
   FastLED.setBrightness(BRIGHTNESS);
 
-  // Set the pixels all off.
-  for (int x=0; x<NUM_LEDS; x++) {
-    leds[x] = CRGB::Black;
-  }
-  FastLED.show();
 }
 
 /**
